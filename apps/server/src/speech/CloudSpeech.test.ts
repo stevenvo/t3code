@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, SecretProviderId } from "@t3tools/contracts";
+import { SecretProviderId } from "@t3tools/contracts/secretReference";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
@@ -11,7 +12,7 @@ import * as Redacted from "effect/Redacted";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
@@ -140,6 +141,15 @@ it.effect.each(["openai", "xai", "elevenlabs"] as const)(
         reason: "unreadable-key",
       });
       expect(upstream).toHaveBeenCalledTimes(3);
+      yield* service.setKey(provider, Redacted.make("chosen"));
+      const original = new TextEncoder().encode("....ftypM4A ...");
+      yield* service
+        .transcribe(provider, original, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, undefined, "m4a")
+        .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
+      const file = (upstream.mock.calls.at(-1)![1]!.body as FormData).get("file") as File;
+      expect(file.name).toBe("dictation.m4a");
+      expect(file.type).toBe("audio/mp4");
+      expect(new Uint8Array(yield* Effect.promise(() => file.arrayBuffer()))).toEqual(original);
     }),
 );
 
