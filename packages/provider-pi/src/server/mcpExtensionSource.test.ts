@@ -12,11 +12,10 @@ import {
   PI_T3_COMPACTION_EXTENSION_SOURCE,
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
-  PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
-import { loadMcpBridge } from "./mcpBridge.testkit.ts";
+import { loadMcpBridge, mcpExtensionScript } from "./mcpBridge.testkit.ts";
 
 type RequestHook = (
   event: { payload: unknown },
@@ -62,13 +61,7 @@ async function loadHooks(
   },
 ) {
   const handlers = new Map<string, unknown>();
-  const source = NodeModule.stripTypeScriptTypes(
-    PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-      "export default async function",
-      "async function",
-    ),
-  );
-  await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+  await mcpExtensionScript.runInNewContext({
     process: {
       env: toolPolicy ? { T3_PI_RUNTIME_MODE: toolPolicy.mode } : {},
       argv,
@@ -608,13 +601,7 @@ describe("Pi tool discovery permissions", () => {
     ) => Promise<{ block: true; reason: string } | undefined>;
     let toolCall: ToolCallHook | undefined;
     let searchPath = "builtin:tool-search";
-    const source = NodeModule.stripTypeScriptTypes(
-      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-        "export default async function",
-        "async function",
-      ),
-    );
-    await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+    await mcpExtensionScript.runInNewContext({
       process: { env: { T3_PI_RUNTIME_MODE: "approval-required" } },
       pi: {
         on: (name: string, handler: ToolCallHook) => {
@@ -684,13 +671,7 @@ describe("Pi tool discovery permissions", () => {
 async function loadRequestHook() {
   const handlers = new Map<string, RequestHook>();
   const commands = new Map<string, CommandHandler>();
-  const source = NodeModule.stripTypeScriptTypes(
-    PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-      "export default async function",
-      "async function",
-    ),
-  );
-  await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+  await mcpExtensionScript.runInNewContext({
     process: { env: {} },
     pi: {
       on: (name: string, handler: RequestHook) => handlers.set(name, handler),
@@ -747,13 +728,7 @@ describe("Pi background compaction", () => {
   const load = async (settings?: Record<string, unknown>) => {
     const handlers = new Map<string, Handler>();
     const commands = new Map<string, CommandHandler>();
-    const source = NodeModule.stripTypeScriptTypes(
-      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-        "export default async function",
-        "async function",
-      ),
-    );
-    await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+    await mcpExtensionScript.runInNewContext({
       process: { env: {} },
       Buffer,
       pi: {
@@ -1055,5 +1030,56 @@ describe("Pi skill references", () => {
     ]) {
       assert.isUndefined(await hook({ text }, { ui: { notify: assert.fail } }));
     }
+  });
+});
+
+describe("Pi T3-configured MCP servers", () => {
+  it("registers the servers from the launch environment and skips invalid ones", async () => {
+    const registered: Array<{ name: string; config: unknown }> = [];
+    const source = NodeModule.stripTypeScriptTypes(
+      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
+        "export default async function",
+        "async function",
+      ),
+    );
+    await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+      process: {
+        env: {
+          T3_PI_MCP_SERVERS: JSON.stringify({
+            geocomply: {
+              url: "http://127.0.0.1:43123/up/geocomply",
+              headers: { Authorization: "Bearer token" },
+            },
+            broken: { url: 42 },
+          }),
+        },
+        argv: [],
+        platform: NodePath.sep === "\\" ? "win32" : "posix",
+        cwd: () => "/tmp",
+      },
+      Buffer,
+      NodeFSP,
+      NodePath,
+      stripFrontmatter: (content: string) => content,
+      pi: {
+        on: () => {},
+        registerCommand: () => {},
+        getCommands: () => [],
+        getAllTools: () => [],
+        registerMcpServer: (name: string, config: unknown) => {
+          if (name === "broken") throw new Error("invalid config");
+          registered.push({ name, config });
+        },
+      },
+    });
+    assert.deepEqual(registered, [
+      {
+        name: "geocomply",
+        config: {
+          url: "http://127.0.0.1:43123/up/geocomply",
+          headers: { Authorization: "Bearer token" },
+        },
+      },
+    ]);
   });
 });

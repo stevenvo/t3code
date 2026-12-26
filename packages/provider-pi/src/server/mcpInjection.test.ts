@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   T3_MCP_BEARER_ENV,
@@ -7,6 +8,7 @@ import {
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
+  T3_PI_MCP_SERVERS_ENV,
 } from "./mcpExtensionSource.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -106,6 +108,53 @@ describe("pi T3 MCP injection", () => {
       permissionOnly.env[T3_PI_MCP_EXTENSION_PATH_ENV],
       "/tmp/cache/pi-t3-mcp-extension.ts",
     );
+  });
+
+  it("passes the user's MCP servers to the extension through the environment", () => {
+    const launch = buildPiRpcLaunch({
+      launchArgs: [],
+      environment: { [T3_PI_MCP_SERVERS_ENV]: '{"stale":{}}' },
+      extensionPath: "/tmp/extension.ts",
+      mcpSession: {
+        ...mcpSession,
+        tools: {
+          servers: [
+            {
+              name: "geocomply",
+              transport: {
+                type: "http",
+                url: "http://127.0.0.1:43123/up/geocomply",
+                headers: [
+                  { name: "Authorization", value: "Bearer secret-pi-token", sensitive: true },
+                ],
+              },
+            },
+            {
+              name: "local-tools",
+              transport: { type: "stdio", command: "npx", args: ["-y", "tools"], env: [] },
+            },
+          ],
+          disabledSkills: [],
+          fingerprint: "fingerprint",
+        },
+      },
+    });
+    assert.deepEqual(JSON.parse(launch.env[T3_PI_MCP_SERVERS_ENV] ?? "{}"), {
+      geocomply: {
+        url: "http://127.0.0.1:43123/up/geocomply",
+        headers: { Authorization: "Bearer secret-pi-token" },
+      },
+      "local-tools": { command: "npx", args: ["-y", "tools"], env: {} },
+    });
+
+    // No servers (or no session) must not leak a stale value into the launch.
+    const withoutServers = buildPiRpcLaunch({
+      launchArgs: [],
+      environment: { [T3_PI_MCP_SERVERS_ENV]: '{"stale":{}}' },
+      extensionPath: "/tmp/extension.ts",
+      mcpSession,
+    });
+    assert.isUndefined(withoutServers.env[T3_PI_MCP_SERVERS_ENV]);
   });
 
   it("forces tools and user extensions off for unattended text generation", () => {
