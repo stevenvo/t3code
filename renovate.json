@@ -1,0 +1,125 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "labels": [
+    "dependencies"
+  ],
+  "platformCommit": "disabled",
+  "vulnerabilityAlerts": {
+    "labels": [
+      "security"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Bundle every non-major update into one weekly PR; majors stay separate so a breaking change is reviewable on its own.",
+      "matchUpdateTypes": [
+        "patch",
+        "minor",
+        "digest"
+      ],
+      "matchManagers": [
+        "npm",
+        "cargo",
+        "github-actions"
+      ],
+      "groupName": "all non-major dependency updates",
+      "prCreation": "status-success"
+    },
+    {
+      "description": "Effect releases in lockstep; the vendored .repos/effect reference tracks one version line.",
+      "matchPackagePatterns": [
+        "^effect$",
+        "^@effect/"
+      ],
+      "groupName": "the Effect ecosystem"
+    },
+    {
+      "description": "Server and web must resolve the markdown pipeline to one version (see the catalog comment in pnpm-workspace.yaml).",
+      "matchPackagePatterns": [
+        "^micromark",
+        "^mdast-",
+        "^rehype-",
+        "^remark-",
+        "^unified$",
+        "^unified-"
+      ],
+      "groupName": "the markdown pipeline"
+    },
+    {
+      "description": "Alchemy deploys the relay and overrides Cloudflare's retry policy through @distilled.cloud; versions must match.",
+      "matchPackagePatterns": [
+        "^alchemy$",
+        "^@alchemy.run/",
+        "^@distilled.cloud/"
+      ],
+      "groupName": "alchemy and distilled.cloud"
+    },
+    {
+      "description": "React and its types move together.",
+      "matchPackagePatterns": [
+        "^react$",
+        "^react-dom$",
+        "^@types/react"
+      ],
+      "groupName": "react"
+    },
+    {
+      "description": "Tailwind v4 splits across vite/node/oxide packages that must stay aligned.",
+      "matchPackagePatterns": [
+        "^tailwindcss$",
+        "^@tailwindcss/"
+      ],
+      "groupName": "tailwind"
+    },
+    {
+      "description": "Electron, its builder, and @electron/* utilities release together.",
+      "matchPackagePatterns": [
+        "^electron$",
+        "^electron-builder$",
+        "^@electron/"
+      ],
+      "groupName": "electron"
+    },
+    {
+      "description": "Clerk ships tightly coupled web/electron/expo packages.",
+      "matchPackagePatterns": [
+        "^@clerk/"
+      ],
+      "groupName": "clerk"
+    },
+    {
+      "description": "vite is aliased to @voidzero-dev/vite-plus-core; both names must move together.",
+      "matchPackagePatterns": [
+        "^vite$",
+        "^vite-plus$",
+        "^@voidzero-dev/"
+      ],
+      "groupName": "vite-plus"
+    },
+    {
+      "description": "Node is pinned via engines; update it deliberately, not inside the catch-all group.",
+      "matchDepTypes": [
+        "engines"
+      ],
+      "matchPackageNames": [
+        "node"
+      ],
+      "groupName": "node runtime"
+    },
+    {
+      "description": "Local tarball dep; Renovate cannot bump it, so stop reporting it as pinned.",
+      "matchPackageNames": [
+        "react-native-enriched-markdown"
+      ],
+      "enabled": false
+    }
+  ]
+}
