@@ -1,4 +1,5 @@
 import { trimUnescapedCliArgEdges } from "@t3tools/contracts/baseSchemas";
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,6 +13,7 @@ import {
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
+  T3_PI_MCP_SERVERS_ENV,
 } from "./mcpExtensionSource.ts";
 
 const RESERVED_PI_LAUNCH_ARGUMENTS = new Set([
@@ -251,6 +253,38 @@ export const materializePiT3McpExtension = Effect.fn("materializePiT3McpExtensio
   return dest;
 });
 
+/** The launch-time form of the user's servers: pi.registerMcpServer configs keyed by name. */
+function piUserMcpServers(
+  servers: ReadonlyArray<ResolvedMcpServer>,
+): Record<string, Record<string, unknown>> {
+  const result: Record<string, Record<string, unknown>> = {};
+  for (const server of servers) {
+    const transport = server.transport;
+    result[server.name] =
+      transport.type === "stdio"
+        ? {
+            command: transport.command,
+            args: [...transport.args],
+            env: mcpServerVariableRecord(transport.env),
+          }
+        : {
+            url: transport.url,
+            headers: mcpServerVariableRecord(transport.headers),
+            ...(transport.oauth === undefined
+              ? {}
+              : {
+                  oauth: {
+                    clientId: transport.oauth.clientId,
+                    ...(transport.oauth.clientSecret?.value
+                      ? { clientSecret: transport.oauth.clientSecret.value }
+                      : {}),
+                  },
+                }),
+          };
+  }
+  return result;
+}
+
 export function buildPiRpcLaunch(input: {
   readonly launchArgs: ReadonlyArray<string>;
   readonly environment: NodeJS.ProcessEnv;
@@ -303,6 +337,13 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_BEARER_ENV];
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
+  delete environment[T3_PI_MCP_SERVERS_ENV];
+
+  // The extension registers these at load, so they travel in the environment, not the args.
+  const userServers =
+    hasT3Extension && input.mcpSession !== undefined
+      ? piUserMcpServers(input.mcpSession.tools?.servers ?? [])
+      : undefined;
 
   return {
     args,
@@ -326,6 +367,9 @@ export function buildPiRpcLaunch(input: {
               input.mcpSession.authorizationHeader,
             ),
           }
+        : {}),
+      ...(userServers !== undefined && Object.keys(userServers).length > 0
+        ? { [T3_PI_MCP_SERVERS_ENV]: JSON.stringify(userServers) }
         : {}),
     },
   };

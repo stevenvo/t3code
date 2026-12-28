@@ -10,6 +10,7 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server
 
 import {
   PI_T3_COMPACTION_EXTENSION_SOURCE,
+  PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
   PI_T3_INLINE_CONTEXT_COMMAND,
@@ -1073,7 +1074,7 @@ describe("Pi T3-configured MCP servers", () => {
   it("registers the servers from the launch environment and skips invalid ones", async () => {
     const registered: Array<{ name: string; config: unknown }> = [];
     const source = NodeModule.stripTypeScriptTypes(
-      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
+      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import[\s\S]*?from "[^"]+";/gm, "").replace(
         "export default async function",
         "async function",
       ),
@@ -1082,8 +1083,8 @@ describe("Pi T3-configured MCP servers", () => {
       process: {
         env: {
           T3_PI_MCP_SERVERS: JSON.stringify({
-            geocomply: {
-              url: "http://127.0.0.1:43123/up/geocomply",
+            "acme-portal": {
+              url: "http://127.0.0.1:43123/up/acme-portal",
               headers: { Authorization: "Bearer token" },
             },
             broken: { url: 42 },
@@ -1110,9 +1111,9 @@ describe("Pi T3-configured MCP servers", () => {
     });
     assert.deepEqual(registered, [
       {
-        name: "geocomply",
+        name: "acme-portal",
         config: {
-          url: "http://127.0.0.1:43123/up/geocomply",
+          url: "http://127.0.0.1:43123/up/acme-portal",
           headers: { Authorization: "Bearer token" },
         },
       },
