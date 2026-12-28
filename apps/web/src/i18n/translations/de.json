@@ -34,6 +34,7 @@
   "aeeabf2cdf4cabc9": "Agent starten",
   "c3190af064a382a4": "Vom Benutzer gestoppt",
   "0d152217ba893473": "Vom Anbieter gestoppt",
+  "f8f6f073d678ce29": "Checkpoint übersprungen: über 256 MB neue Daten in einem Projektordner. Seine Änderungen aus diesem Turn können nicht als Diff angezeigt werden, und beim Zurückspulen wird er möglicherweise nicht wiederhergestellt. Füge große Build- oder Cache-Ordner zu .gitignore hinzu, damit wieder Checkpoints gespeichert werden.",
   "85d9772349b69d25": "Verbindung wird hergestellt",
   "24356fad345e8d70": "Objekte werden gezählt",
   "e737c118a8c08369": "Objekte werden empfangen",
@@ -1102,6 +1103,26 @@
     [
       "detail"
     ]
+  ],
+  "89070b90c828c15d": [
+    [
+      "changeRequest"
+    ],
+    " #",
+    [
+      "number"
+    ],
+    " bereits gemergt"
+  ],
+  "2241e48a05295b69": [
+    [
+      "changeRequest"
+    ],
+    " #",
+    [
+      "number"
+    ],
+    " bereits geschlossen"
   ],
   "449bdf8b5897d197": [
     [
@@ -2361,6 +2382,36 @@
       }
     ]
   ],
+  "c0d96bfefa386713": [
+    [
+      "watching",
+      "plural",
+      {
+        "one": [
+          "Beobachtet ",
+          [
+            "watching"
+          ],
+          " Pull Request, ",
+          [
+            "unwatched"
+          ],
+          " nicht beobachtet"
+        ],
+        "other": [
+          "Beobachtet ",
+          [
+            "watching"
+          ],
+          " Pull Requests, ",
+          [
+            "unwatched"
+          ],
+          " nicht beobachtet"
+        ]
+      }
+    ]
+  ],
   "48a25443db00cfd3": [
     [
       "count",
@@ -2379,6 +2430,26 @@
             "count"
           ],
           " Pull Requests zu beobachten"
+        ]
+      }
+    ]
+  ],
+  "47941cb21442b684": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Pull Request nicht beobachtet"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Pull Requests nicht beobachtet"
         ]
       }
     ]
@@ -6094,7 +6165,7 @@
   "ae183d0f5f35342f": "Route",
   "bb65b41e1b95fb8b": "Direkt",
   "d9f6965d342cec70": "App-Version",
-  "575601234743a0b1": "Host-Version",
+  "b75cd15ebeeef2b5": "Zuletzt bekannte Host-Version",
   "7ce5c72d71db3d27": "Fehler",
   "66185fb44d236449": "Trace-ID",
   "1a0b465bc6ae14a6": [
@@ -6335,6 +6406,7 @@
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
+  "3945bcdfea44d57c": "T3 Connect ist gerade möglicherweise langsam, oder dein Netzwerk blockiert es möglicherweise. Versuche es in ein paar Minuten erneut oder probiere ein anderes Netzwerk.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [
     [
@@ -17870,6 +17942,7 @@
   "790f22fda326432d": "Der Link funktioniert einmal und läuft in 24 Stunden ab.",
   "22b64f4a5b05269d": "Wird erstellt...",
   "ec5e89ce54bc1048": "Link erstellen",
+  "850ba6fd38377f70": "Freigabe konnte nicht beendet werden",
   "e2b5f170e6809236": [
     [
       "guestName"
@@ -18023,15 +18096,6 @@
     ", die ein anderer Rechner erreichen kann. Gib die https- oder Tailscale-Adresse ein."
   ],
   "7ebb23e6bf9b19e8": "Kopplungscode",
-  "e8235ebb43ad7228": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
-  "328711cef53afae8": [
-    "Erstelle einen Link auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
-  ],
   "b45e9badadee2740": [
     "Diese Umgebung ist bereits mit ",
     {
@@ -20281,6 +20345,12 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Ultrafast-Modus an",
   "79c3a186139f8c86": "Fast-Modus an",
+  "75b83f2e72610e07": [
+    "Zuletzt bekannte Host-Version ",
+    [
+      "version"
+    ]
+  ],
   "a772b49a38a3db40": "Was ist schiefgelaufen?",
   "0cb5a221e9e13a4e": "Der Agent liest hier die Logs und den Quellcode von T3 Code und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
   "b29e1856c4aab31f": "Dieser Rechner",
@@ -20695,6 +20765,50 @@
       "label"
     ],
     " bearbeitet"
+  ],
+  "5c77c39ac18de9b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Versucht, ",
+          [
+            "count"
+          ],
+          " Datei zu ändern"
+        ],
+        "other": [
+          "Versucht, ",
+          [
+            "count"
+          ],
+          " Dateien zu ändern"
+        ]
+      }
+    ]
+  ],
+  "8d57cc63381c466a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Versucht, ",
+          [
+            "count"
+          ],
+          " Befehl auszuführen"
+        ],
+        "other": [
+          "Versucht, ",
+          [
+            "count"
+          ],
+          " Befehle auszuführen"
+        ]
+      }
+    ]
   ],
   "42f51f3ddf0d05fa": [
     "Sucht im Web nach ",
@@ -28670,15 +28784,23 @@
   ],
   "c56b618d212bf018": "Neu starten und zurückgewinnen",
   "2f712bd044f73b7d": "Umgebungen werden geprüft…",
-  "3da1c6c4ef6f1238": [
+  "3708304792474780": [
     [
-      "failed"
-    ],
-    " von ",
-    [
-      "total"
-    ],
-    " fehlgeschlagen"
+      "failed",
+      "plural",
+      {
+        "other": [
+          [
+            "failed"
+          ],
+          " von ",
+          [
+            "total"
+          ],
+          " fehlgeschlagen"
+        ]
+      }
+    ]
   ],
   "9687446be04c134d": "Verbindungsprüfungen erfolgreich",
   "2c451ef753d87b29": "Zugriff vor dem Speichern prüfen",
@@ -30110,6 +30232,7 @@
     ],
     " negieren"
   ],
+  "1cd8d919f66783f2": "Bedingung negieren",
   "62a378947588af40": "Nicht",
   "2a9aff63222e38ba": "Gruppe negieren",
   "245bb766fc1a769f": "und",
@@ -30366,7 +30489,7 @@
     ]
   ],
   "8e3378b526d615f4": "Mehrere verknüpfen…",
-  "b550d04490078bda": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
+  "5a7a9cc6bf56f8b1": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
   "e1c2c3bd84d7bcd7": "Diese App ist mit keinem der ausgewählten Rechner verbunden.",
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
   "18b1d4d42b945b34": "Rechner",
@@ -30480,7 +30603,7 @@
   ],
   "135dc50eb50cd920": "Verknüpfung konnte nicht vergessen werden",
   "130e51beb6cf5aad": "Umgebung verknüpfen",
-  "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
+  "f9f76d8292350d09": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
   "9920fdb274a59504": "Bevorzugen",
   "ca272a649715dd4d": "Normal",
@@ -30754,7 +30877,7 @@
   "97c143e17621f8a1": "Standardmodell nicht gespeichert",
   "c64ab020a8d1c210": "Modell",
   "3ff3dc70aa94787d": "Modell für neue Threads in diesem Projekt.",
-  "d7aedaf2fd73c419": "Standardmodell für neue Threads, automatisch ausgewählt. Projekte können es überschreiben.",
+  "f644a73f0a47810d": "Neue Threads verwenden das Modell des aktuellen Threads oder deine letzte Auswahl, sonst das hier angezeigte Modell. Projekte können diese Einstellung überschreiben.",
   "da6b32170d640ab8": "Standardmodell für neue Threads. Projekte können es überschreiben.",
   "7e128bf076790e29": "Die automatischen Standards unterscheiden sich. Wähle eine Umgebung oder ein gemeinsames Modell, um den Aufwand zu bearbeiten.",
   "fccf8a01b9edab46": "Die Standards unterscheiden sich. Wähle eine Umgebung oder ein gemeinsames Modell, um den Aufwand zu bearbeiten.",
@@ -32884,6 +33007,7 @@
   "d37284be709c98cf": "Update konnte nicht installiert werden",
   "922783a6b2755f58": "Installation fehlgeschlagen.",
   "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
+  "0408f69f10dfe816": "Dieser Rechner konnte die neueste Version nicht abfragen. Möglicherweise gibt es eine neuere.",
   "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
   "a2574f8f3909bcee": "Herunterladen",
   "4785cb44c3a35f8c": "Aktuell",
@@ -33367,8 +33491,13 @@
   "df39fd80b3b9e7e7": "Suchergebnisse in den Einstellungen",
   "be82bbfef472ab44": "Keine Einstellungen gefunden",
   "6dc60d2bf74253b3": "Alle Navigationseinträge anzeigen",
-  "4ffc7bec32e0b867": [
+  "b3c6ab2fa61bd270": [
     "Navigationseinträge: ",
+    [
+      "views"
+    ]
+  ],
+  "951641cc8515a07a": [
     [
       "enabled"
     ],
@@ -33379,18 +33508,6 @@
     " an"
   ],
   "e164e8883d084536": "Wähle die Links für die Seitenleiste. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
-  "7d79f3ae32610465": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " von ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " an"
-  ],
   "f9f538bd9cc68303": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
   "333f3ccf5decfe2b": "Thread-Zeilen der Seitenleiste auf Standard zurücksetzen",
   "5493cf82a84deb83": [
@@ -34295,7 +34412,7 @@
       }
     ]
   ],
-  "6281b40ab653c771": [
+  "99c7db649ad351d3": [
     [
       "removed"
     ],
@@ -34309,7 +34426,7 @@
     ],
     " fehlgeschlagen"
   ],
-  "4892f236ea587340": [
+  "4005eb60365acc88": [
     [
       "removed"
     ],
@@ -35543,9 +35660,7 @@
       "count",
       "plural",
       {
-        "one": [
-          "Jede Minute"
-        ],
+        "one": "Jede Minute",
         "other": [
           "Alle ",
           [
@@ -35561,9 +35676,7 @@
       "count",
       "plural",
       {
-        "one": [
-          "Jede Sekunde"
-        ],
+        "one": "Jede Sekunde",
         "other": [
           "Alle ",
           [
@@ -36295,6 +36408,8 @@
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
   "88a0f175a2ee5030": "beta teilen gast einladen link teammitglied zuschauen t3 connect tunnel",
+  "7e11663d5385e332": "Geteilte Threads",
+  "7281db75fc850ed0": "Gastlink Freigabe beenden widerrufen Zugriff entziehen",
   "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
   "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
   "ab8f35e31aabf233": "beta komprimieren komprimierung kontext kontextfenster zusammenfassen pause compact codex claude pi opencode",
@@ -36315,6 +36430,7 @@
   "f9c66e42006b8ced": "sprache transkription aufpolieren bereinigen anbieter prompt nachbearbeitung",
   "38657e412d1087e0": "sprache spracheingabe stt herunterladen whisper parakeet canary moonshine genauigkeit geschwindigkeit benchmark sprachen",
   "9bd6e73a2b1ac6a1": "Transkriptions-Hardware und Entladen des Modells",
+  "4e571ddcd370f1fc": "Jetzt entladen",
   "e2b3e1ffabd297cf": "sprache spracheingabe stt erweitert gpu cpu beschleunigung speicher entladen inaktiv",
   "0a12250d0feedcf4": "sprache spracheingabe stt erweitert nativ live vorschau batch nach dem stoppen langsam verzögerung",
   "52acf53fb73c5091": "mikrofon testen audio wiedergabe loopback aufnahme eingangspegel",
@@ -40355,9 +40471,9 @@
   ],
   "00e01016036ec853": "Notizen zu diesem Halt",
   "21f01eabc7b5096e": "Review-Tour",
-  "16d94435a8c5fa70": [
+  "d22a13ba4fc16aaf": [
     [
-      "total",
+      "reviewed",
       "plural",
       {
         "one": [
@@ -40965,7 +41081,10 @@
   "33f48a29f21532b7": "Thread: In eigenem Fenster öffnen",
   "4d8fc9313e363b2d": "Öffne einen Thread in einem eigenen Fenster, über sein Titel- oder Rechtsklickmenü.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
+  "8d657deca274c0d6": "Klappt kurze Updates von Subagenten und zu Pull Requests ein, sobald eine neuere Antwort sie ersetzt. Klappe die Arbeitszeit auf, um sie wieder zu sehen.",
+  "344b046f45cf423f": "Hintergrund-Updates einklappen",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
+  "d5bb83c5a9dc2b6a": "beta einklappen ausblenden Subagent Review Pull Request beobachten Status Antworten Chat",
   "1157f537c401b4c1": "Subagenten anzeigen",
   "812a2837be6f89a7": "Dieser Thread hat noch keine Subagenten.",
   "af78759c2937cec5": "In diesem Thread gibt es noch keine Subagenten.",
@@ -41188,6 +41307,15 @@
     },
     " kann keine Kopplungscodes erstellen."
   ],
+  "0f50fb9f56cfb67d": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Clients → Link erstellen, und füge dann seinen Code hier ein.",
+  "2dda864ac26b7a41": [
+    "Erstelle einen Link auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": Einstellungen → Freigabe & Zugriff → Clients → Link erstellen, und füge den Code dann hier ein."
+  ],
   "906ff163a619191c": "Stattdessen einen Kopplungscode verwenden",
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate-Skript",
@@ -41290,6 +41418,12 @@
       "version"
     ],
     "."
+  ],
+  "b69a52f49e86a2bd": [
+    "Anbieter-Updates konnten nicht geprüft werden: ",
+    [
+      "machines"
+    ]
   ],
   "280f5129804c69ed": [
     [
