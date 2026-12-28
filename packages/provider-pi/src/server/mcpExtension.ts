@@ -5,6 +5,7 @@ import {
   type CompactionResult,
   type ExtensionAPI,
   type ExtensionContext,
+  type McpServerConfig,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
@@ -333,6 +334,28 @@ function createMcpClient(endpoint: string, token: string) {
 }
 
 export default async function t3McpExtension(pi: ExtensionAPI) {
+  // T3-configured MCP servers arrive as JSON in the launch environment; register them so they
+  // behave like mcp.json entries. A pi mcp.json server of the same name still wins.
+  const rawT3Servers = env(piMcpConfig.SERVERS_ENV);
+  if (rawT3Servers !== undefined && typeof pi.registerMcpServer === "function") {
+    let t3Servers: unknown;
+    try {
+      t3Servers = JSON.parse(rawT3Servers);
+    } catch {
+      t3Servers = undefined;
+    }
+    if (t3Servers !== null && typeof t3Servers === "object") {
+      for (const [name, config] of Object.entries(t3Servers as Record<string, unknown>)) {
+        // One invalid server must not take T3's own tools down with it.
+        try {
+          pi.registerMcpServer(name, config as McpServerConfig);
+        } catch {
+          // /mcp reports the failed server; the rest of the session continues.
+        }
+      }
+    }
+  }
+
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
   // replacement reruns this factory without project_trust, and T3 drops notices outside a turn,
   // so check each session's first turn. An explicit --no-approve is deliberate and stays quiet.

@@ -10,6 +10,7 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server
 
 import {
   PI_T3_COMPACTION_EXTENSION_SOURCE,
+  PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
   PI_T3_INLINE_CONTEXT_COMMAND,
@@ -1066,5 +1067,56 @@ describe("Pi skill references", () => {
     ]) {
       assert.isUndefined(await hook({ text }, { ui: { notify: assert.fail } }));
     }
+  });
+});
+
+describe("Pi T3-configured MCP servers", () => {
+  it("registers the servers from the launch environment and skips invalid ones", async () => {
+    const registered: Array<{ name: string; config: unknown }> = [];
+    const source = NodeModule.stripTypeScriptTypes(
+      PI_T3_MCP_EXTENSION_SOURCE.replace(/^import[\s\S]*?from "[^"]+";/gm, "").replace(
+        "export default async function",
+        "async function",
+      ),
+    );
+    await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+      process: {
+        env: {
+          T3_PI_MCP_SERVERS: JSON.stringify({
+            "acme-portal": {
+              url: "http://127.0.0.1:43123/up/acme-portal",
+              headers: { Authorization: "Bearer token" },
+            },
+            broken: { url: 42 },
+          }),
+        },
+        argv: [],
+        platform: NodePath.sep === "\\" ? "win32" : "posix",
+        cwd: () => "/tmp",
+      },
+      Buffer,
+      NodeFSP,
+      NodePath,
+      stripFrontmatter: (content: string) => content,
+      pi: {
+        on: () => {},
+        registerCommand: () => {},
+        getCommands: () => [],
+        getAllTools: () => [],
+        registerMcpServer: (name: string, config: unknown) => {
+          if (name === "broken") throw new Error("invalid config");
+          registered.push({ name, config });
+        },
+      },
+    });
+    assert.deepEqual(registered, [
+      {
+        name: "acme-portal",
+        config: {
+          url: "http://127.0.0.1:43123/up/acme-portal",
+          headers: { Authorization: "Bearer token" },
+        },
+      },
+    ]);
   });
 });
