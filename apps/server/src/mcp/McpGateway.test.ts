@@ -57,161 +57,186 @@ interface UpstreamHit {
  * An OAuth-protected MCP server: JSON for most methods, SSE for tools/call. A call to the tool
  * `slow` sends one event and holds the stream until released or the caller goes away.
  */
-const mockUpstream = Effect.acquireRelease(
-  Effect.promise(
-    () =>
-      new Promise<{
-        readonly base: string;
-        readonly hits: Array<UpstreamHit>;
-        /** Access tokens /mcp refuses as if the upstream revoked them. */
-        readonly refused: Set<string>;
-        /** Resolves when a held stream's caller disconnects. */
-        readonly heldClosed: Promise<void>;
-        /** Resolves when a stalled call reached the upstream. */
-        readonly stallArrived: Promise<void>;
-        readonly releaseHeld: () => void;
-        readonly close: () => void;
-      }>((resolve) => {
-        const hits: Array<UpstreamHit> = [];
-        const refused = new Set<string>();
-        let held: NodeHttp.ServerResponse | undefined;
-        let markClosed: () => void = () => undefined;
-        const heldClosed = new Promise<void>((done) => (markClosed = done));
-        let markStalled: () => void = () => undefined;
-        const stallArrived = new Promise<void>((done) => (markStalled = done));
-        const server = NodeHttp.createServer((request, response) => {
-          let body = "";
-          request.on("data", (chunk) => (body += chunk));
-          request.on("end", () => {
-            const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-            const json = (status: number, value: unknown, headers = {}) => {
-              response.writeHead(status, { "content-type": "application/json", ...headers });
-              response.end(JSON.stringify(value));
-            };
-            const path = (request.url ?? "").split("?")[0] ?? "";
-            if (path.startsWith("/.well-known/oauth-protected-resource")) {
-              const resource = path.slice("/.well-known/oauth-protected-resource".length) || "/mcp";
-              return json(200, { resource: `${base}${resource}`, authorization_servers: [base] });
-            }
-            if (path === "/.well-known/oauth-authorization-server") {
-              return json(200, {
-                issuer: base,
-                authorization_endpoint: `${base}/authorize`,
-                token_endpoint: `${base}/token`,
-                registration_endpoint: `${base}/register`,
-              });
-            }
-            if (path === "/register") return json(201, { client_id: "registered" });
-            if (path === "/token") {
-              const form = new URLSearchParams(body);
-              return form.get("grant_type") === "refresh_token"
-                ? json(200, { access_token: "second", expires_in: 3600 })
-                : json(200, { access_token: "first", expires_in: 3600, refresh_token: "r" });
-            }
-            hits.push({ path, headers: request.headers, body });
-            if (path === "/moved") {
-              response.writeHead(302, { location: `${base}/elsewhere` });
-              return response.end();
-            }
-            if (path !== "/mcp") return json(404, {});
-            const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
-            if (refused.has(token)) {
-              return json(
-                401,
-                { error: "invalid_token" },
-                {
-                  "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
-                },
-              );
-            }
-            const message = JSON.parse(body) as {
-              id?: number;
-              method: string;
-              params?: { name?: string; protocolVersion?: string };
-            };
-            if (message.id === undefined) {
-              response.writeHead(202);
-              return response.end();
-            }
-            const event = (value: unknown) => `event: message\ndata: ${JSON.stringify(value)}\n\n`;
-            if (message.method === "tools/call" && message.params?.name === "stall") {
-              // Answers nothing until the caller goes away.
-              held = response;
-              markStalled();
-              response.on("close", () => markClosed());
-              return;
-            }
-            if (message.method === "tools/call") {
-              response.writeHead(200, { "content-type": "text/event-stream" });
-              response.write(
-                event({
-                  jsonrpc: "2.0",
-                  method: "notifications/progress",
-                  params: { progress: 1 },
-                }),
-              );
-              if (message.params?.name === "slow") {
+const mockUpstream = (
+  options: {
+    /** Seconds the first access token stays valid; negative makes it already expired. */
+    readonly initialTokenExpiresIn?: number;
+    /** What a refresh grant answers instead of a normal grant. */
+    readonly refreshTokenError?: { readonly status: number; readonly body: unknown };
+    /** The first grant issues no refresh token. */
+    readonly omitRefreshToken?: boolean;
+  } = {},
+) =>
+  Effect.acquireRelease(
+    Effect.promise(
+      () =>
+        new Promise<{
+          readonly base: string;
+          readonly hits: Array<UpstreamHit>;
+          /** The grant types the token endpoint has seen, in order. */
+          readonly grants: Array<string>;
+          /** Access tokens /mcp refuses as if the upstream revoked them. */
+          readonly refused: Set<string>;
+          /** Resolves when a held stream's caller disconnects. */
+          readonly heldClosed: Promise<void>;
+          /** Resolves when a stalled call reached the upstream. */
+          readonly stallArrived: Promise<void>;
+          readonly releaseHeld: () => void;
+          readonly close: () => void;
+        }>((resolve) => {
+          const hits: Array<UpstreamHit> = [];
+          const grants: Array<string> = [];
+          const refused = new Set<string>();
+          let held: NodeHttp.ServerResponse | undefined;
+          let markClosed: () => void = () => undefined;
+          const heldClosed = new Promise<void>((done) => (markClosed = done));
+          let markStalled: () => void = () => undefined;
+          const stallArrived = new Promise<void>((done) => (markStalled = done));
+          const server = NodeHttp.createServer((request, response) => {
+            let body = "";
+            request.on("data", (chunk) => (body += chunk));
+            request.on("end", () => {
+              const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+              const json = (status: number, value: unknown, headers = {}) => {
+                response.writeHead(status, { "content-type": "application/json", ...headers });
+                response.end(JSON.stringify(value));
+              };
+              const path = (request.url ?? "").split("?")[0] ?? "";
+              if (path.startsWith("/.well-known/oauth-protected-resource")) {
+                const resource =
+                  path.slice("/.well-known/oauth-protected-resource".length) || "/mcp";
+                return json(200, { resource: `${base}${resource}`, authorization_servers: [base] });
+              }
+              if (path === "/.well-known/oauth-authorization-server") {
+                return json(200, {
+                  issuer: base,
+                  authorization_endpoint: `${base}/authorize`,
+                  token_endpoint: `${base}/token`,
+                  registration_endpoint: `${base}/register`,
+                });
+              }
+              if (path === "/register") return json(201, { client_id: "registered" });
+              if (path === "/token") {
+                const form = new URLSearchParams(body);
+                const grant = form.get("grant_type") ?? "";
+                grants.push(grant);
+                if (grant === "refresh_token") {
+                  return options.refreshTokenError === undefined
+                    ? json(200, { access_token: "second", expires_in: 3600 })
+                    : json(options.refreshTokenError.status, options.refreshTokenError.body);
+                }
+                return json(200, {
+                  access_token: "first",
+                  expires_in: options.initialTokenExpiresIn ?? 3600,
+                  ...(options.omitRefreshToken === true ? {} : { refresh_token: "r" }),
+                });
+              }
+              hits.push({ path, headers: request.headers, body });
+              if (path === "/moved") {
+                response.writeHead(302, { location: `${base}/elsewhere` });
+                return response.end();
+              }
+              if (path !== "/mcp") return json(404, {});
+              const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
+              if (refused.has(token)) {
+                return json(
+                  401,
+                  { error: "invalid_token" },
+                  {
+                    "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
+                  },
+                );
+              }
+              const message = JSON.parse(body) as {
+                id?: number;
+                method: string;
+                params?: { name?: string; protocolVersion?: string };
+              };
+              if (message.id === undefined) {
+                response.writeHead(202);
+                return response.end();
+              }
+              const event = (value: unknown) =>
+                `event: message\ndata: ${JSON.stringify(value)}\n\n`;
+              if (message.method === "tools/call" && message.params?.name === "stall") {
+                // Answers nothing until the caller goes away.
                 held = response;
+                markStalled();
                 response.on("close", () => markClosed());
                 return;
               }
-              response.end(
-                event({
+              if (message.method === "tools/call") {
+                response.writeHead(200, { "content-type": "text/event-stream" });
+                response.write(
+                  event({
+                    jsonrpc: "2.0",
+                    method: "notifications/progress",
+                    params: { progress: 1 },
+                  }),
+                );
+                if (message.params?.name === "slow") {
+                  held = response;
+                  response.on("close", () => markClosed());
+                  return;
+                }
+                response.end(
+                  event({
+                    jsonrpc: "2.0",
+                    id: message.id,
+                    result: { content: [{ type: "text", text: "done" }] },
+                  }),
+                );
+                return;
+              }
+              if (message.method === "tools/list") {
+                return json(200, {
                   jsonrpc: "2.0",
                   id: message.id,
-                  result: { content: [{ type: "text", text: "done" }] },
-                }),
+                  result: {
+                    tools: [
+                      {
+                        name: "echo",
+                        description: "Echo the given text back.",
+                        inputSchema: { type: "object", properties: { text: { type: "string" } } },
+                      },
+                    ],
+                  },
+                });
+              }
+              return json(
+                200,
+                {
+                  jsonrpc: "2.0",
+                  id: message.id,
+                  result: {
+                    protocolVersion: message.params?.protocolVersion ?? "2025-06-18",
+                    capabilities: { tools: {} },
+                    serverInfo: { name: "mock-logs", version: "1.0.0" },
+                  },
+                },
+                { "mcp-session-id": "upstream-session", "set-cookie": "upstream=1" },
               );
-              return;
-            }
-            if (message.method === "tools/list") {
-              return json(200, {
-                jsonrpc: "2.0",
-                id: message.id,
-                result: {
-                  tools: [
-                    {
-                      name: "echo",
-                      description: "Echo the given text back.",
-                      inputSchema: { type: "object", properties: { text: { type: "string" } } },
-                    },
-                  ],
-                },
-              });
-            }
-            return json(
-              200,
-              {
-                jsonrpc: "2.0",
-                id: message.id,
-                result: {
-                  protocolVersion: message.params?.protocolVersion ?? "2025-06-18",
-                  capabilities: { tools: {} },
-                  serverInfo: { name: "mock-logs", version: "1.0.0" },
-                },
-              },
-              { "mcp-session-id": "upstream-session", "set-cookie": "upstream=1" },
-            );
+            });
           });
-        });
-        server.listen(0, "127.0.0.1", () =>
-          resolve({
-            base: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
-            hits,
-            refused,
-            heldClosed,
-            stallArrived,
-            releaseHeld: () => held?.end(),
-            close: () => {
-              held?.destroy();
-              server.close();
-            },
-          }),
-        );
-      }),
-  ),
-  (server) => Effect.sync(server.close),
-);
+          server.listen(0, "127.0.0.1", () =>
+            resolve({
+              base: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
+              hits,
+              grants,
+              refused,
+              heldClosed,
+              stallArrived,
+              releaseHeld: () => held?.end(),
+              close: () => {
+                held?.destroy();
+                server.close();
+              },
+            }),
+          );
+        }),
+    ),
+    (server) => Effect.sync(server.close),
+  );
 
 const threadA = ThreadId.make("thread-a");
 const threadB = ThreadId.make("thread-b");
@@ -391,42 +416,48 @@ const signIn = Effect.fn("signIn")(function* (server: ResolvedMcpServer) {
   yield* oauth.complete(server, callback.toString());
 });
 
-const setup = Effect.gen(function* () {
-  const upstream = yield* mockUpstream;
-  const services = yield* Layer.build(makeShared());
-  yield* seedThreads.pipe(Effect.provide(services));
-  const logs: ResolvedMcpServer = {
-    name: "logs",
-    transport: {
-      type: "http",
-      url: `${upstream.base}/mcp`,
-      headers: [{ name: "X-Team", value: "core", sensitive: false }],
-      oauth: { clientId: "registered", clientSecret: { value: "client-secret", sensitive: true } },
-    },
-  };
-  const unsigned: ResolvedMcpServer = {
-    name: "docs",
-    transport: { type: "http", url: `${upstream.base}/mcp`, headers: [] },
-  };
-  const local: ResolvedMcpServer = {
-    name: "files",
-    transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-  };
-  yield* signIn(logs).pipe(Effect.provide(services));
-  const gateway = Context.get(services, McpGateway.McpGateway);
-  const servers = [unsigned, local, logs];
-  const route = (enabled = true) =>
-    gateway.route({
-      enabled,
-      providerInstanceId: claude,
-      threadId: threadA,
-      credentialId: "credential-a",
-      endpoint: "http://127.0.0.1:3773/mcp",
-      authorizationHeader: "Bearer session-a",
-      tools: agentTools(servers, []),
-    });
-  return { upstream, services, gateway, route, logs, servers };
-});
+const setupWith = (options: Parameters<typeof mockUpstream>[0] = {}) =>
+  Effect.gen(function* () {
+    const upstream = yield* mockUpstream(options);
+    const services = yield* Layer.build(makeShared());
+    yield* seedThreads.pipe(Effect.provide(services));
+    const logs: ResolvedMcpServer = {
+      name: "logs",
+      transport: {
+        type: "http",
+        url: `${upstream.base}/mcp`,
+        headers: [{ name: "X-Team", value: "core", sensitive: false }],
+        oauth: {
+          clientId: "registered",
+          clientSecret: { value: "client-secret", sensitive: true },
+        },
+      },
+    };
+    const unsigned: ResolvedMcpServer = {
+      name: "docs",
+      transport: { type: "http", url: `${upstream.base}/mcp`, headers: [] },
+    };
+    const local: ResolvedMcpServer = {
+      name: "files",
+      transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
+    };
+    yield* signIn(logs).pipe(Effect.provide(services));
+    const gateway = Context.get(services, McpGateway.McpGateway);
+    const servers = [unsigned, local, logs];
+    const route = (enabled = true) =>
+      gateway.route({
+        enabled,
+        providerInstanceId: claude,
+        threadId: threadA,
+        credentialId: "credential-a",
+        endpoint: "http://127.0.0.1:3773/mcp",
+        authorizationHeader: "Bearer session-a",
+        tools: agentTools(servers, []),
+      });
+    return { upstream, services, gateway, route, logs, servers };
+  });
+
+const setup = setupWith();
 
 const call = (
   handler: (request: Request) => Promise<Response>,
@@ -595,6 +626,68 @@ it.live("relays a routed session to its upstream with T3's token added only ther
       upstream.hits.slice(-2).map((entry) => entry.headers.authorization),
       ["Bearer first", "Bearer second"],
     );
+  }).pipe(Effect.scoped),
+);
+
+it.live("refreshes a token that expired before the session started, then connects", () =>
+  Effect.gen(function* () {
+    // The grant was saved with an access token already past its expiry and a refresh token.
+    const { route, services, upstream, servers } = yield* setupWith({
+      initialTokenExpiresIn: -1,
+    });
+    yield* route();
+    const { handler } = yield* handlerFor(services, { servers });
+
+    const initialized = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    assert.strictEqual(initialized.status, 200);
+    // The first request refreshed instead of presenting the expired token.
+    assert.deepStrictEqual(
+      upstream.hits.map((entry) => entry.headers.authorization),
+      ["Bearer second"],
+    );
+    assert.deepStrictEqual(upstream.grants, ["authorization_code", "refresh_token"]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("asks for a new sign-in when the expired grant's refresh is refused for good", () =>
+  Effect.gen(function* () {
+    const { route, services, upstream, servers, logs } = yield* setupWith({
+      initialTokenExpiresIn: -1,
+      refreshTokenError: { status: 400, body: { error: "invalid_grant" } },
+    });
+    yield* route();
+    const { handler } = yield* handlerFor(services, { servers });
+
+    const initialized = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    // The refresh token is gone too: the relay asks for a sign-in instead of forwarding.
+    assert.strictEqual(initialized.status, 401);
+    assert.include(yield* Effect.promise(() => initialized.text()), "mcp_sign_in_required");
+    assert.deepStrictEqual(upstream.hits, []);
+    assert.deepStrictEqual(upstream.grants, ["authorization_code", "refresh_token"]);
+    // The issuer retired the grant, so T3 holds no sign-in for the server anymore.
+    const oauth = Context.get(services, McpClientOAuth.McpClientOAuth);
+    assert.isFalse(yield* oauth.holdsToken(logs));
+  }).pipe(Effect.scoped),
+);
+
+it.live("leaves an expired grant with no refresh token to the agent's own sign-in", () =>
+  Effect.gen(function* () {
+    const { route, services, upstream, servers } = yield* setupWith({
+      initialTokenExpiresIn: -1,
+      omitRefreshToken: true,
+    });
+    // T3 holds nothing usable, so the server is not routed: the agent keeps its own address
+    // and its own sign-in flow, exactly as for a server T3 never signed in to.
+    const tools = yield* route();
+    const direct = tools.servers.find((server) => server.name === "logs")?.transport;
+    assert.strictEqual(direct?.type === "http" ? direct.url : undefined, `${upstream.base}/mcp`);
+    const { handler } = yield* handlerFor(services, { servers });
+
+    const initialized = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    assert.strictEqual(initialized.status, 404);
+    assert.deepStrictEqual(upstream.hits, []);
+    // Nothing to refresh with: the token endpoint only ever saw the original grant.
+    assert.deepStrictEqual(upstream.grants, ["authorization_code"]);
   }).pipe(Effect.scoped),
 );
 
